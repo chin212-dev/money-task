@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Money Tracker</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto; padding: 20px; background-color: #f4f4f9; }
+        .card { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+        .summary-box { background: #eef2f7; padding: 10px; border-radius: 5px; text-align: center; }
+        .summary-box h4 { margin: 0 0 5px 0; color: #555; }
+        .summary-box p { margin: 0; font-weight: bold; font-size: 1.1em; }
+        form { display: flex; flex-direction: column; gap: 10px; }
+        input, select, button { padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 1rem; }
+        button { background-color: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        ul { list-style: none; padding: 0; }
+        li { background: #fff; padding: 10px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; }
+        .expense { color: #dc3545; }
+        .income { color: #28a745; }
+    </style>
+</head>
+<body>
+
+    <h2>My Money Tracker</h2>
+
+    <!-- Summary Section -->
+    <div class="summary-grid">
+        <div class="summary-box">
+            <h4>Today</h4>
+            <p id="total-day">$0.00</p>
+        </div>
+        <div class="summary-box">
+            <h4>This Week</h4>
+            <p id="total-week">$0.00</p>
+        </div>
+        <div class="summary-box">
+            <h4>This Month</h4>
+            <p id="total-month">$0.00</p>
+        </div>
+    </div>
+
+    <!-- Input Form -->
+    <div class="card">
+        <h3>Add Transaction</h3>
+        <form id="tx-form">
+            <input type="text" id="desc" placeholder="Description (e.g., Coffee, Salary)" required>
+            <input type="number" id="amount" step="0.01" placeholder="Amount ($)" required>
+            <select id="type">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+            </select>
+            <input type="date" id="date" required>
+            <button type="submit">Save Transaction</button>
+        </form>
+    </div>
+
+    <!-- Transaction List -->
+    <div class="card">
+        <h3>Recent Transactions</h3>
+        <ul id="tx-list"></ul>
+    </div>
+
+    <script>
+        // Load data from LocalStorage or initialize an empty array
+        let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+
+        // Set default date input to today
+        document.getElementById('date').valueAsDate = new Date();
+
+        const form = document.getElementById('tx-form');
+        const txList = document.getElementById('tx-list');
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const newTx = {
+                id: Date.now(),
+                desc: document.getElementById('desc').value,
+                amount: parseFloat(document.getElementById('amount').value),
+                type: document.getElementById('type').value,
+                date: document.getElementById('date').value
+            };
+
+            transactions.push(newTx);
+            localStorage.setItem('transactions', JSON.stringify(transactions));
+            
+            form.reset();
+            document.getElementById('date').valueAsDate = new Date();
+            
+            updateUI();
+        });
+
+        function updateUI() {
+            txList.innerHTML = '';
+            let dayTotal = 0, weekTotal = 0, monthTotal = 0;
+
+            const today = new Date();
+            today.setHours(0,0,0,0);
+
+            // One week ago calculation
+            const oneWeekAgo = new Date();
+            oneWeekAgo.setDate(today.getDate() - 7);
+
+            // Start of current month
+            const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+            // Process transactions
+            transactions.forEach(tx => {
+                const txDate = new Date(tx.date);
+                txDate.setHours(0,0,0,0);
+                
+                const value = tx.type === 'expense' ? -tx.amount : tx.amount;
+
+                // 1. Calculate Daily Total
+                if (txDate.getTime() === today.getTime()) {
+                    dayTotal += value;
+                }
+
+                // 2. Calculate Weekly Total (past 7 days)
+                if (txDate >= oneWeekAgo && txDate <= today) {
+                    weekTotal += value;
+                }
+
+                // 3. Calculate Monthly Total (current calendar month)
+                if (txDate.getMonth() === today.getMonth() && txDate.getFullYear() === today.getFullYear()) {
+                    monthTotal += value;
+                }
+
+                // Append item to list view
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <span>${tx.desc} <small>(${tx.date})</small></span>
+                    <span class="${tx.type}">${tx.type === 'expense' ? '-' : '+'}$${tx.amount.toFixed(2)}</span>
+                `;
+                txList.appendChild(li);
+            });
+
+            // Update DOM
+            document.getElementById('total-day').innerText = formatCurrency(dayTotal);
+            document.getElementById('total-week').innerText = formatCurrency(weekTotal);
+            document.getElementById('total-month').innerText = formatCurrency(monthTotal);
+        }
+
+        function formatCurrency(value) {
+            const prefix = value < 0 ? '-' : '';
+            return `${prefix}$${Math.abs(value).toFixed(2)}`;
+        }
+
+        // Run UI update on initial load
+        updateUI();
+    </script>
+</body>
+</html>
